@@ -1,0 +1,14 @@
+{
+  "python": "3.14.2",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+  "cold_load_and_inference_ms": {
+    "eng_Latn->mal_Mlym": 2453.466,
+    "mal_Mlym->eng_Latn": 580.842
+  },
+  "warm_runs": 6,
+  "warm_mean_ms": 491.262,
+  "warm_median_ms": 491.739,
+  "warm_p95_ms": 687.8,
+  "model": "AI4Bharat IndicTrans2 distilled 200M",
+  "scope": "Core pipeline; excludes Streamlit rendering"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "NLPA Assignment Guardian"
+  short_description: "Validate and babysit the NLPA assignment"
+  default_prompt: "Use $nlpa-assignment-guardian to validate and babysit this assignment implementation through completion."
