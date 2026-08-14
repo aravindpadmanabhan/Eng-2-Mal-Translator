@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from nlpa_a2 import NLPipeline
@@ -22,7 +23,7 @@ st.set_page_config(page_title="English–Malayalam NLP Lab", page_icon="🌐", l
 st.title("English–Malayalam Translation & Information Extraction")
 st.caption("AI4Bharat IndicTrans2 neural MT and explainable bilingual IE")
 
-PIPELINE_CACHE_REVISION = "indictrans2-cache-disabled-v2"
+PIPELINE_CACHE_REVISION = "indictrans2-attention-v1"
 
 @st.cache_resource
 def get_pipeline(cache_revision: str) -> NLPipeline:
@@ -87,11 +88,51 @@ if result:
         st.markdown(highlight_html(result.source_text, result.entities), unsafe_allow_html=True)
         st.caption("PERSON · LOCATION · ORGANIZATION")
         st.dataframe([{"ID": e.id, "Text": e.text, "Type": e.label, "Confidence": e.confidence} for e in result.entities], use_container_width=True)
+        if result.translated_entities:
+            st.write("**Named entities in translated text:**")
+            st.markdown(highlight_html(result.translated_text, result.translated_entities), unsafe_allow_html=True)
+            st.dataframe([{"ID": e.id, "Text": e.text, "Type": e.label, "Confidence": e.confidence} for e in result.translated_entities], use_container_width=True)
 
     if show_relations:
         st.subheader("Relations")
         by_id = {entity.id: entity.text for entity in result.entities}
         rows = [{"Entity A": by_id[r.subject_id], "Relation": r.predicate, "Entity B": by_id[r.object_id], "Confidence": r.confidence} for r in result.relations]
+        if rows:
+            import math
+            node_ids = list({r.subject_id for r in result.relations} | {r.object_id for r in result.relations})
+            n = len(node_ids)
+            if n == 1:
+                positions = {node_ids[0]: (0.0, 0.0)}
+            else:
+                positions = {nid: (math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i, nid in enumerate(node_ids)}
+            edge_x: list[float | None] = []
+            edge_y: list[float | None] = []
+            annotations = []
+            for rel in result.relations:
+                x0, y0 = positions[rel.subject_id]
+                x1, y1 = positions[rel.object_id]
+                edge_x += [x0, x1, None]
+                edge_y += [y0, y1, None]
+                annotations.append({"x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "text": rel.predicate,
+                                     "showarrow": False, "font": {"size": 10, "color": "#475569"}, "bgcolor": "white"})
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=edge_x, y=edge_y, mode="lines",
+                                     line={"width": 1.5, "color": "#94a3b8"}, hoverinfo="none", showlegend=False))
+            fig.add_trace(go.Scatter(
+                x=[positions[nid][0] for nid in node_ids],
+                y=[positions[nid][1] for nid in node_ids],
+                mode="markers+text",
+                marker={"size": 22, "color": "#3b82f6", "line": {"width": 1, "color": "#1d4ed8"}},
+                text=[by_id[nid] for nid in node_ids], textposition="top center",
+                hovertemplate="%{text}<extra></extra>", showlegend=False,
+            ))
+            fig.update_layout(
+                annotations=annotations,
+                margin={"l": 20, "r": 20, "t": 20, "b": 20}, height=320,
+                xaxis={"showgrid": False, "zeroline": False, "showticklabels": False},
+                yaxis={"showgrid": False, "zeroline": False, "showticklabels": False},
+            )
+            st.plotly_chart(fig, use_container_width=True)
         st.dataframe(rows, use_container_width=True)
         if not rows:
             st.info("No supported semantic relation was found.")

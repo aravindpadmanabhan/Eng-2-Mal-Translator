@@ -22,6 +22,6 @@ def test_json_is_parseable_utf8():
 def test_csv_zip_contains_parseable_linked_tables():
     payload = to_csv_zip(fixture_result())
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-        assert set(archive.namelist()) == {"entities.csv", "relations.csv", "temporal_expressions.csv", "events.csv", "translation.csv"}
+        assert set(archive.namelist()) == {"entities.csv", "relations.csv", "temporal_expressions.csv", "events.csv", "translated_entities.csv", "translation.csv"}
         rows = list(csv.DictReader(io.StringIO(archive.read("translation.csv").decode("utf-8"))))
         assert "അനിത" in rows[0]["translated_text"]

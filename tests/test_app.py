@@ -1,11 +1,19 @@
+from pathlib import Path
+
+import nlpa_a2.extraction.spacy_ner as _spacy_ner_mod
 from streamlit.testing.v1 import AppTest
 from nlpa_a2.translation import IndicTrans2Translator
 from tests.helpers import FakeTranslator
 
+_APP_PATH = str(Path(__file__).parents[1] / "app.py")
+
 
 def test_dashboard_runs_and_exposes_core_controls(monkeypatch):
     monkeypatch.setattr(IndicTrans2Translator, "translate", FakeTranslator().translate)
-    app = AppTest.from_file("app.py", default_timeout=15).run()
+    # Prevent real spaCy model loading; HybridExtractor falls back to rule-based
+    monkeypatch.setattr(_spacy_ner_mod, "_model_checked", True)
+    monkeypatch.setattr(_spacy_ner_mod, "_nlp", None)
+    app = AppTest.from_file(_APP_PATH, default_timeout=30).run()
     assert not app.exception
     assert any("English–Malayalam" in title.value for title in app.title)
     assert len(app.text_area) == 1

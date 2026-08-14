@@ -86,6 +86,7 @@ class PipelineResult:
     timings_ms: dict[str, float] = field(default_factory=dict)
     model_versions: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    translated_entities: list[Entity] = field(default_factory=list)
 
     def validate(self) -> None:
         if not self.source_text or not self.translated_text:
@@ -95,8 +96,13 @@ class PipelineResult:
         temporal_ids = {item.id for item in self.temporal_expressions}
         if len(entity_ids) != len(self.entities) or len(temporal_ids) != len(self.temporal_expressions):
             raise ValueError("Entity and temporal IDs must be unique")
+        translated_entity_ids = {e.id for e in self.translated_entities}
+        if len(translated_entity_ids) != len(self.translated_entities):
+            raise ValueError("Translated entity IDs must be unique")
         for entity in self.entities:
             entity.validate(self.source_text if entity.text_side == "source" else self.translated_text)
+        for entity in self.translated_entities:
+            entity.validate(self.translated_text)
         for item in self.temporal_expressions:
             item.validate(self.source_text if item.text_side == "source" else self.translated_text)
         for relation in self.relations:

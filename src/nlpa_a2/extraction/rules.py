@@ -8,18 +8,68 @@ from datetime import date, timedelta
 from ..schemas import Entity, Event, Relation, TemporalExpression, TextSpan
 
 ENTITY_TERMS = {
-    "PERSON": ["Anita", "Ravi", "Narendra Modi", "അനിത", "രവി", "നരേന്ദ്ര മോദി"],
-    "LOCATION": ["Kerala", "Kochi", "India", "Delhi", "New Delhi", "കേരളം", "കൊച്ചി", "ഇന്ത്യ", "ഡൽഹി", "ന്യൂ ഡൽഹി", "തിരുവനന്തപുരം"],
-    "ORGANIZATION": ["United Nations", "Kerala University", "ഐക്യരാഷ്ട്ര സഭ", "കേരള സർവകലാശാല", "സർക്കാർ"],
+    "PERSON": [
+        "Anita", "Ravi", "Narendra Modi", "Pinarayi Vijayan", "Oommen Chandy",
+        "Manmohan Singh", "Rahul Gandhi", "Sonia Gandhi", "Amit Shah",
+        "അനിത", "രവി", "നരേന്ദ്ര മോദി", "പിണറായി വിജയൻ", "ഉമ്മൻ ചാണ്ടി",
+    ],
+    "LOCATION": [
+        "Kerala", "Kochi", "India", "Delhi", "New Delhi", "Thiruvananthapuram",
+        "Kozhikode", "Thrissur", "Kannur", "Kollam", "Alappuzha", "Palakkad",
+        "Mumbai", "Chennai", "Bangalore", "Hyderabad", "Kolkata", "South Asia",
+        "കേരളം", "കൊച്ചി", "ഇന്ത്യ", "ഡൽഹി", "ന്യൂ ഡൽഹി", "തിരുവനന്തപുരം",
+        "കോഴിക്കോട്", "തൃശ്ശൂർ", "കണ്ണൂർ", "കൊല്ലം", "ആലപ്പുഴ", "പാലക്കാട്",
+        "മുംബൈ", "ചെന്നൈ", "ബംഗളൂരു",
+    ],
+    "ORGANIZATION": [
+        "United Nations", "Kerala University", "ISRO", "WHO", "World Health Organization",
+        "Indian National Congress", "BJP", "CPI", "Reserve Bank of India", "RBI",
+        "Supreme Court", "High Court", "AIIMS", "IIT",
+        "ഐക്യരാഷ്ട്ര സഭ", "കേരള സർവകലാശാല", "സർക്കാർ", "ഇസ്‌റോ",
+        "ലോകാരോഗ്യ സംഘടന", "സുപ്രീം കോടതി", "ഹൈക്കോടതി",
+    ],
 }
 RELATIONS = {
-    "met": "MET_WITH", "കണ്ടുമുട്ടി": "MET_WITH", "visited": "VISITED", "സന്ദർശിച്ചു": "VISITED",
-    "signed": "SIGNED_WITH", "ഒപ്പുവച്ചു": "SIGNED_WITH", "launched": "LAUNCHED", "ആരംഭിച്ചു": "LAUNCHED",
+    # English triggers
+    "met": "MET_WITH", "met with": "MET_WITH", "held talks with": "MET_WITH",
+    "visited": "VISITED", "travelled to": "VISITED", "arrived in": "VISITED",
+    "signed": "SIGNED_WITH", "co-signed": "SIGNED_WITH", "inked": "SIGNED_WITH",
+    "launched": "LAUNCHED", "inaugurated": "LAUNCHED", "unveiled": "LAUNCHED", "introduced": "LAUNCHED",
+    "attended": "ATTENDED", "participated in": "ATTENDED",
+    "appointed": "APPOINTED_AT", "elected": "APPOINTED_AT", "joined": "APPOINTED_AT",
+    "partnered with": "PARTNERED_WITH", "collaborated with": "PARTNERED_WITH", "agreed with": "PARTNERED_WITH",
+    # Malayalam triggers
+    "കണ്ടുമുട്ടി": "MET_WITH", "കൂടിക്കണ്ടു": "MET_WITH",
+    "സന്ദർശിച്ചു": "VISITED", "എത്തിച്ചേർന്നു": "VISITED",
+    "ഒപ്പുവച്ചു": "SIGNED_WITH",
+    "ആരംഭിച്ചു": "LAUNCHED", "ഉദ്ഘാടനം": "LAUNCHED", "അനാച്ഛാദനം": "LAUNCHED",
+    "പങ്കെടുത്തു": "ATTENDED",
+    "നിയമിക്കപ്പെട്ടു": "APPOINTED_AT",
+    "സഹകരിച്ചു": "PARTNERED_WITH", "ധാരണാപത്രം": "PARTNERED_WITH",
 }
 EVENTS = {
-    "met": "MEETING", "കണ്ടുമുട്ടി": "MEETING", "visited": "VISIT", "സന്ദർശിച്ചു": "VISIT",
-    "announced": "ANNOUNCEMENT", "പ്രഖ്യാപിച്ചു": "ANNOUNCEMENT", "launched": "LAUNCH", "ആരംഭിച്ചു": "LAUNCH",
-    "signed": "SIGNING", "ഒപ്പുവച്ചു": "SIGNING", "opened": "OPENING", "തുറന്നു": "OPENING",
+    # English triggers
+    "met": "MEETING", "meeting": "MEETING", "talks": "MEETING", "discussion": "MEETING",
+    "conference": "CONFERENCE", "summit": "CONFERENCE", "seminar": "CONFERENCE",
+    "visited": "VISIT", "visit": "VISIT", "toured": "VISIT", "travelled": "VISIT",
+    "announced": "ANNOUNCEMENT", "declared": "ANNOUNCEMENT", "confirmed": "ANNOUNCEMENT", "stated": "ANNOUNCEMENT",
+    "launched": "LAUNCH", "inaugurated": "LAUNCH", "unveiled": "LAUNCH", "introduced": "LAUNCH",
+    "signed": "SIGNING", "ratified": "SIGNING", "inked": "SIGNING",
+    "opened": "OPENING", "established": "OPENING", "founded": "OPENING",
+    "appointed": "APPOINTMENT", "elected": "APPOINTMENT", "nominated": "APPOINTMENT",
+    "agreed": "AGREEMENT", "partnered": "AGREEMENT", "collaborated": "AGREEMENT",
+    "invested": "INVESTMENT", "allocated": "INVESTMENT", "funded": "INVESTMENT",
+    # Malayalam triggers
+    "കണ്ടുമുട്ടി": "MEETING", "യോഗം": "MEETING", "ചർച്ച": "MEETING",
+    "ഉച്ചകോടി": "CONFERENCE", "സമ്മേളനം": "CONFERENCE",
+    "സന്ദർശിച്ചു": "VISIT",
+    "പ്രഖ്യാപിച്ചു": "ANNOUNCEMENT", "അറിയിച്ചു": "ANNOUNCEMENT",
+    "ആരംഭിച്ചു": "LAUNCH", "ഉദ്ഘാടനം": "LAUNCH", "അനാച്ഛാദനം": "LAUNCH",
+    "ഒപ്പുവച്ചു": "SIGNING",
+    "തുറന്നു": "OPENING",
+    "നിയമിക്കപ്പെട്ടു": "APPOINTMENT",
+    "സമ്മതിച്ചു": "AGREEMENT", "ധാരണാപത്രം": "AGREEMENT",
+    "നിക്ഷേപിച്ചു": "INVESTMENT",
 }
 DATE_RE = re.compile(r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})\b", re.I)
 RELATIVE = {"today": 0, "tomorrow": 1, "yesterday": -1, "ഇന്ന്": 0, "നാളെ": 1, "ഇന്നലെ": -1}

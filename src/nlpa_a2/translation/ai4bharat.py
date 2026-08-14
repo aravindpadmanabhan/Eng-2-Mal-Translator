@@ -133,12 +133,108 @@ class IndicTrans2Translator:
         )
         translated = loaded.processor.postprocess_batch(decoded, lang=target)[0]
         source_tokens, target_tokens = tokenize(text), tokenize(translated)
+        links, method = _attention_links(loaded, inputs, generated, source_tokens, target_tokens)
         return TranslationOutput(
-            translated, source_tokens, target_tokens,
-            _heuristic_links(source_tokens, target_tokens),
+            translated, source_tokens, target_tokens, links,
             model_name=model_name,
-            alignment_method="position-and-string-similarity (derived; not model attention)",
+            alignment_method=method,
         )
+
+
+def _subword_word_groups(tokens: list[str]) -> list[list[int]]:
+    """Group SentencePiece subword token indices into word groups via the ▁ word-start marker.
+
+    Skips special tokens, tokens with >> prefix, and IndicProcessor language-direction
+    codes like 'eng_Latn'/'mal_Mlym' that appear at the front of every sequence.
+    """
+    _skip = frozenset(('<s>', '</s>', '<pad>', '<unk>'))
+    groups: list[list[int]] = []
+    for i, tok in enumerate(tokens):
+        if tok in _skip or tok.startswith('>>'):
+            continue
+        # Skip IndicProcessor language direction tokens: e.g. 'eng_Latn', 'mal_Mlym'
+        if '_' in tok and not tok.startswith('▁'):
+            continue
+        if not groups or tok.startswith('\u2581'):
+            groups.append([i])
+        else:
+            groups[-1].append(i)
+    return groups
+
+
+def _attention_links(
+    loaded: _LoadedModel,
+    inputs: Any,
+    generated: Any,
+    source_tokens: list[str],
+    target_tokens: list[str],
+) -> tuple[list[tuple[int, int, float]], str]:
+    """Derive word-level alignment from encoder-decoder cross-attention.
+
+    Runs a teacher-forced forward pass using the beam-search output to extract
+    cross-attention weights, then pools from subword to word level. Falls back
+    to heuristic alignment on any error.
+    """
+    import numpy as np
+    torch = loaded.torch
+    _fallback_method = "position-and-string-similarity (derived; not model attention)"
+    try:
+        with torch.no_grad():
+            out = loaded.model(
+                input_ids=inputs["input_ids"],
+                attention_mask=inputs["attention_mask"],
+                decoder_input_ids=generated,
+                output_attentions=True,
+                use_cache=False,
+            )
+        cross_attns = getattr(out, "cross_attentions", None)
+        if not cross_attns:
+            return _heuristic_links(source_tokens, target_tokens), _fallback_method
+
+        # Stack all decoder layers → (L, 1, H, T, S); average over L and H → (T, S)
+        attn = (
+            torch.stack(list(cross_attns), dim=0)
+            .mean(dim=(0, 2))
+            .squeeze(0)
+            .cpu()
+            .float()
+            .numpy()
+        )
+        T, S = attn.shape
+
+        src_sub = loaded.tokenizer.convert_ids_to_tokens(inputs["input_ids"][0])
+        tgt_sub = loaded.tokenizer.convert_ids_to_tokens(generated[0])
+        src_groups = _subword_word_groups(src_sub)[:len(source_tokens)]
+        tgt_groups = _subword_word_groups(tgt_sub)[:len(target_tokens)]
+
+        if not src_groups or not tgt_groups:
+            return _heuristic_links(source_tokens, target_tokens), _fallback_method
+
+        n_src, n_tgt = len(src_groups), len(tgt_groups)
+        word_attn = np.zeros((n_tgt, n_src), dtype=np.float32)
+        for ti, tg in enumerate(tgt_groups):
+            for si, sg in enumerate(src_groups):
+                vs = [i for i in tg if i < T]
+                vr = [i for i in sg if i < S]
+                if vs and vr:
+                    word_attn[ti, si] = attn[np.ix_(vs, vr)].mean()
+
+        # Row-normalise so each target word's attention distribution sums to 1
+        row_sums = word_attn.sum(axis=1, keepdims=True)
+        word_attn /= np.where(row_sums == 0, 1.0, row_sums)
+
+        links: list[tuple[int, int, float]] = []
+        for si in range(n_src):
+            col = word_attn[:, si]
+            if col.max() > 0:
+                ti = int(col.argmax())
+            else:
+                ti = round(si * (n_tgt - 1) / max(1, n_src - 1))
+            links.append((si, ti, float(min(col[ti], 1.0))))
+
+        return links, "neural cross-attention (encoder-decoder, averaged over all layers and heads)"
+    except Exception:
+        return _heuristic_links(source_tokens, target_tokens), _fallback_method
 
 
 def _heuristic_links(source_tokens: list[str], target_tokens: list[str]) -> list[tuple[int, int, float]]:

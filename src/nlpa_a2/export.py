@@ -24,6 +24,7 @@ def to_csv_zip(result: PipelineResult) -> bytes:
             "relations.csv": [asdict(item) for item in result.relations],
             "temporal_expressions.csv": [asdict(item) for item in result.temporal_expressions],
             "events.csv": [{**asdict(item), "trigger": json.dumps(asdict(item.trigger), ensure_ascii=False), "participant_ids": "|".join(item.participant_ids), "temporal_ids": "|".join(item.temporal_ids)} for item in result.events],
+            "translated_entities.csv": [asdict(item) for item in result.translated_entities],
             "translation.csv": [{"source_language": result.source_language, "target_language": result.target_language, "source_text": result.source_text, "translated_text": result.translated_text}],
         }
         for filename, rows in tables.items():
